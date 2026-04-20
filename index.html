@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MediFlow AI – Agentic Healthcare Triage</title>
+    <meta name="description" content="MediFlow AI transforms healthcare triage with intelligent, AI-driven patient prioritization for hospitals, clinics, and telemedicine.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast">
+        <span class="material-icons-round toast-icon">notifications</span>
+        <span id="toast-message">Patient admitted.</span>
+    </div>
+
+    <!-- Patient Detail Modal -->
+    <div id="modal-overlay" class="modal-overlay hidden">
+        <div class="modal-card glass-panel">
+            <div class="modal-header">
+                <h3 id="modal-name">Patient Details</h3>
+                <button class="btn-icon" id="close-modal">
+                    <span class="material-icons-round">close</span>
+                </button>
+            </div>
+            <div id="modal-body" class="modal-body"></div>
+        </div>
+    </div>
+
+    <div class="app-wrapper">
+
+        <!-- Top Navigation -->
+        <nav class="top-nav glass-panel">
+            <div class="nav-brand">
+                <span class="material-icons-round brand-icon">health_and_safety</span>
+                <span class="brand-name">MediFlow <span class="accent">AI</span></span>
+            </div>
+            <div class="nav-stats">
+                <div class="nav-stat critical-stat">
+                    <span class="pulse-dot critical-dot"></span>
+                    <span id="nav-critical">0</span> Critical
+                </div>
+                <div class="nav-stat moderate-stat">
+                    <span id="nav-moderate">0</span> Moderate
+                </div>
+                <div class="nav-stat low-stat">
+                    <span id="nav-low">0</span> Low
+                </div>
+                <div class="nav-stat total-stat">
+                    <span id="nav-total">0</span> Total
+                </div>
+            </div>
+            <div class="nav-time" id="clock">--:--:--</div>
+        </nav>
+
+        <!-- Main Layout -->
+        <div class="app-container">
+
+            <!-- LEFT: Intake Panel -->
+            <aside class="intake-panel glass-panel">
+                <div class="panel-heading">
+                    <div class="panel-heading-row">
+                        <div>
+                            <h2>Patient Intake</h2>
+                            <p class="subtitle">Complete the form to begin AI triage</p>
+                        </div>
+                        <div id="ai-mode-badge" class="ai-mode-badge ai-mode-loading">
+                            <span class="material-icons-round">more_horiz</span>
+                            <span id="ai-mode-text">Connecting…</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Gemini API Config -->
+                <div class="api-config-box" id="api-config-box">
+                    <div class="api-config-header" id="api-config-toggle">
+                        <span class="material-icons-round">auto_awesome</span>
+                        <span>Gemini AI Configuration</span>
+                        <span class="material-icons-round api-chevron" id="api-chevron">expand_more</span>
+                    </div>
+                    <div class="api-config-body" id="api-config-body">
+                        <p class="api-hint">Enter your <a href="https://aistudio.google.com/app/apikey" target="_blank">Google AI Studio API key</a> to enable real AI triage. Without a key, the rule-based fallback engine runs.</p>
+                        <div class="api-key-row">
+                            <div class="input-wrapper" style="flex:1">
+                                <span class="material-icons-round icon">vpn_key</span>
+                                <input type="password" id="geminiApiKey" placeholder="AIza…" autocomplete="off">
+                            </div>
+                            <button type="button" class="btn-save-key" id="save-key-btn">
+                                <span class="material-icons-round">save</span>
+                            </button>
+                        </div>
+                        <p class="api-status-msg" id="api-status-msg"></p>
+                    </div>
+                </div>
+
+                <!-- Agent Pipeline Indicator -->
+                <div class="agent-pipeline">
+                    <div class="pipeline-step active" id="step-intake">
+                        <span class="material-icons-round">assignment_ind</span>
+                        <span>Intake</span>
+                    </div>
+                    <div class="pipeline-arrow">→</div>
+                    <div class="pipeline-step" id="step-risk">
+                        <span class="material-icons-round">analytics</span>
+                        <span>Risk</span>
+                    </div>
+                    <div class="pipeline-arrow">→</div>
+                    <div class="pipeline-step" id="step-route">
+                        <span class="material-icons-round">alt_route</span>
+                        <span>Route</span>
+                    </div>
+                    <div class="pipeline-arrow">→</div>
+                    <div class="pipeline-step" id="step-recommend">
+                        <span class="material-icons-round">recommend</span>
+                        <span>Advise</span>
+                    </div>
+                </div>
+
+                <form id="intake-form" class="intake-form">
+
+                    <div class="form-group">
+                        <label for="patientName">Patient Name</label>
+                        <div class="input-wrapper">
+                            <span class="material-icons-round icon">person</span>
+                            <input type="text" id="patientName" placeholder="e.g. Jane Smith" autocomplete="off" required>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="patientAge">Age</label>
+                            <div class="input-wrapper">
+                                <span class="material-icons-round icon">cake</span>
+                                <input type="number" id="patientAge" placeholder="45" min="0" max="150" required>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="patientGender">Gender</label>
+                            <div class="input-wrapper select-wrapper">
+                                <span class="material-icons-round icon">wc</span>
+                                <select id="patientGender" required>
+                                    <option value="" disabled selected>Select</option>
+                                    <option value="Male">Male</option>
+                                    <option value="Female">Female</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                                <span class="material-icons-round select-arrow">expand_more</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Quick Symptom Select</label>
+                        <div class="symptom-chips" id="symptom-chips">
+                            <button type="button" class="chip chip-critical" data-symptom="chest pain">💔 Chest Pain</button>
+                            <button type="button" class="chip chip-critical" data-symptom="shortness of breath">😮‍💨 Breathing Issue</button>
+                            <button type="button" class="chip chip-critical" data-symptom="seizure">⚡ Seizure</button>
+                            <button type="button" class="chip chip-moderate" data-symptom="fever">🌡️ Fever</button>
+                            <button type="button" class="chip chip-moderate" data-symptom="vomiting">🤢 Vomiting</button>
+                            <button type="button" class="chip chip-moderate" data-symptom="fracture">🦴 Fracture</button>
+                            <button type="button" class="chip chip-low" data-symptom="headache">🤕 Headache</button>
+                            <button type="button" class="chip chip-low" data-symptom="fatigue">😴 Fatigue</button>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="symptoms">Symptoms <span class="label-hint">(comma separated)</span></label>
+                        <div class="input-wrapper">
+                            <span class="material-icons-round icon" style="top:16px">sick</span>
+                            <textarea id="symptoms" rows="3" placeholder="e.g. severe chest pain, shortness of breath, fever..." required></textarea>
+                        </div>
+                        <!-- Symptom Image Upload -->
+                        <div class="upload-zone" id="symptom-upload-zone">
+                            <input type="file" id="symptom-images" accept="image/*" multiple hidden>
+                            <div class="upload-placeholder" id="symptom-upload-placeholder">
+                                <span class="material-icons-round upload-icon">add_photo_alternate</span>
+                                <span class="upload-label">Upload symptom images</span>
+                                <span class="upload-hint">X-rays, rashes, wounds &bull; PNG, JPG</span>
+                            </div>
+                            <div class="upload-previews" id="symptom-previews"></div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="history">Medical History <span class="label-hint">(optional)</span></label>
+                        <div class="input-wrapper">
+                            <span class="material-icons-round icon" style="top:16px">history</span>
+                            <textarea id="history" rows="2" placeholder="e.g. Diabetes, Hypertension, prior surgery..."></textarea>
+                        </div>
+                        <!-- History Report Upload -->
+                        <div class="upload-zone" id="history-upload-zone">
+                            <input type="file" id="history-images" accept="image/*" multiple hidden>
+                            <div class="upload-placeholder" id="history-upload-placeholder">
+                                <span class="material-icons-round upload-icon">upload_file</span>
+                                <span class="upload-label">Upload medical reports</span>
+                                <span class="upload-hint">Prescriptions, lab reports &bull; PNG, JPG</span>
+                            </div>
+                            <div class="upload-previews" id="history-previews"></div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="contact">Contact / Room No. <span class="label-hint">(optional)</span></label>
+                        <div class="input-wrapper">
+                            <span class="material-icons-round icon">phone</span>
+                            <input type="text" id="contact" placeholder="e.g. +91-9876543210 or Room 4B">
+                        </div>
+                    </div>
+
+                    <div class="emergency-toggle-wrapper">
+                        <div class="emergency-toggle-label">
+                            <span class="material-icons-round">emergency</span>
+                            Mark as Emergency Arrival
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="isEmergency">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+
+                    <button type="submit" class="btn-submit" id="submit-btn">
+                        <span class="material-icons-round btn-icon-left">smart_toy</span>
+                        <span id="btn-text">Analyze & Triage Patient</span>
+                        <div class="btn-loading hidden" id="btn-loading">
+                            <div class="spinner"></div>
+                        </div>
+                    </button>
+                </form>
+            </aside>
+
+            <!-- RIGHT: Dashboard -->
+            <main class="dashboard">
+
+                <!-- Stats Row -->
+                <div class="stats-row">
+                    <div class="stat-card glass-panel stat-critical">
+                        <div class="stat-icon"><span class="material-icons-round">warning</span></div>
+                        <div class="stat-data">
+                            <div class="stat-value" id="stat-critical">0</div>
+                            <div class="stat-label">🔴 Critical</div>
+                        </div>
+                    </div>
+                    <div class="stat-card glass-panel stat-moderate">
+                        <div class="stat-icon"><span class="material-icons-round">info</span></div>
+                        <div class="stat-data">
+                            <div class="stat-value" id="stat-moderate">0</div>
+                            <div class="stat-label">🟡 Moderate</div>
+                        </div>
+                    </div>
+                    <div class="stat-card glass-panel stat-low">
+                        <div class="stat-icon"><span class="material-icons-round">check_circle</span></div>
+                        <div class="stat-data">
+                            <div class="stat-value" id="stat-low">0</div>
+                            <div class="stat-label">🟢 Low</div>
+                        </div>
+                    </div>
+                    <div class="stat-card glass-panel stat-total">
+                        <div class="stat-icon"><span class="material-icons-round">groups</span></div>
+                        <div class="stat-data">
+                            <div class="stat-value" id="stat-total">0</div>
+                            <div class="stat-label">Total Queue</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- AI Agents Properties Panel -->
+                <div class="agents-panel glass-panel">
+                    <div class="agents-panel-header">
+                        <span class="material-icons-round">smart_toy</span>
+                        <h3>AI Agent Properties</h3>
+                        <span class="agents-panel-sub">Live pipeline status</span>
+                    </div>
+                    <div class="agents-grid">
+                        <div class="agent-prop-card" id="agent-card-intake">
+                            <div class="apc-header">
+                                <div class="apc-icon-wrap" style="--apc-color:#3b82f6">
+                                    <span class="material-icons-round">assignment_ind</span>
+                                </div>
+                                <div class="apc-status-dot" id="dot-intake"></div>
+                            </div>
+                            <div class="apc-name">Symptom Intake</div>
+                            <div class="apc-desc">Collects &amp; parses patient data from the form</div>
+                            <div class="apc-footer">
+                                <span class="apc-status-text" id="status-intake">Idle</span>
+                                <span class="apc-engine" id="engine-intake">Orchestrator</span>
+                            </div>
+                        </div>
+                        <div class="agent-prop-card" id="agent-card-risk">
+                            <div class="apc-header">
+                                <div class="apc-icon-wrap" style="--apc-color:#ef4444">
+                                    <span class="material-icons-round">analytics</span>
+                                </div>
+                                <div class="apc-status-dot" id="dot-risk"></div>
+                            </div>
+                            <div class="apc-name">Risk Assessment</div>
+                            <div class="apc-desc">Classifies severity: Critical / Moderate / Low</div>
+                            <div class="apc-footer">
+                                <span class="apc-status-text" id="status-risk">Idle</span>
+                                <span class="apc-engine" id="engine-risk">Rule-Based</span>
+                            </div>
+                        </div>
+                        <div class="agent-prop-card" id="agent-card-route">
+                            <div class="apc-header">
+                                <div class="apc-icon-wrap" style="--apc-color:#f59e0b">
+                                    <span class="material-icons-round">alt_route</span>
+                                </div>
+                                <div class="apc-status-dot" id="dot-route"></div>
+                            </div>
+                            <div class="apc-name">Routing Agent</div>
+                            <div class="apc-desc">Assigns patient to correct department &amp; care path</div>
+                            <div class="apc-footer">
+                                <span class="apc-status-text" id="status-route">Idle</span>
+                                <span class="apc-engine" id="engine-route">Rule-Based</span>
+                            </div>
+                        </div>
+                        <div class="agent-prop-card" id="agent-card-recommend">
+                            <div class="apc-header">
+                                <div class="apc-icon-wrap" style="--apc-color:#10b981">
+                                    <span class="material-icons-round">recommend</span>
+                                </div>
+                                <div class="apc-status-dot" id="dot-recommend"></div>
+                            </div>
+                            <div class="apc-name">Recommendation</div>
+                            <div class="apc-desc">Suggests tests, treatments &amp; immediate actions</div>
+                            <div class="apc-footer">
+                                <span class="apc-status-text" id="status-recommend">Idle</span>
+                                <span class="apc-engine" id="engine-recommend">Rule-Based</span>
+                            </div>
+                        </div>
+                        <div class="agent-prop-card" id="agent-card-learning">
+                            <div class="apc-header">
+                                <div class="apc-icon-wrap" style="--apc-color:#8b5cf6">
+                                    <span class="material-icons-round">auto_awesome</span>
+                                </div>
+                                <div class="apc-status-dot" id="dot-learning"></div>
+                            </div>
+                            <div class="apc-name">Learning Agent</div>
+                            <div class="apc-desc">Persists outcomes &amp; sorts queue by urgency</div>
+                            <div class="apc-footer">
+                                <span class="apc-status-text" id="status-learning">Idle</span>
+                                <span class="apc-engine">LocalStorage</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Queue Panel -->
+                <div class="queue-panel glass-panel">
+                    <div class="queue-header">
+                        <h2>Live Triage Queue</h2>
+                        <div class="queue-actions">
+                            <button class="btn-ghost" id="clear-btn">
+                                <span class="material-icons-round">delete_sweep</span>
+                                Clear All
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="queue-cols">
+                        <div class="qcol-patient">Patient</div>
+                        <div class="qcol-priority">Priority</div>
+                        <div class="qcol-dept">Department</div>
+                        <div class="qcol-next">Next Step</div>
+                        <div class="qcol-action">Actions</div>
+                    </div>
+
+                    <div id="patient-queue" class="patient-queue">
+                        <div class="empty-state">
+                            <div class="empty-icon">
+                                <span class="material-icons-round">local_hospital</span>
+                            </div>
+                            <h3>No patients in queue</h3>
+                            <p>Use the intake form to admit and triage a new patient.</p>
+                        </div>
+                    </div>
+                </div>
+
+            </main>
+        </div>
+    </div>
+
+    <script src="js/mediflow.js"></script>
+</body>
+</html>
